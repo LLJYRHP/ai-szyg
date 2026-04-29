@@ -1,0 +1,147 @@
+// AI 数字员工 App - 数据库 Schema
+// 基于产品方案优化版
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 用户档案
+model User {
+  id        String   @id @default("local_user")
+  name      String   @default("用户")
+  avatar    String?
+  jobTitle  String?  // 职业头衔
+  industry  String?  // 所属行业
+  interests String?  // 创作兴趣（逗号分隔）
+  bio       String?  // 个人简介
+  goals     String?  // 创作目标
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  styles       WritingStyle[]
+  articles     Article[]
+  memories     Memory[]
+  conversations Conversation[]
+}
+
+// 写作风格（核心差异点）
+model WritingStyle {
+  id              String @id @default(cuid())
+  userId          String
+  name            String // 风格名称，如"科技博主小亮"
+  tone            String // formal/casual/humorous
+  structure       String // list/narrative/debate
+  expression      String // simple/rich/academic
+
+  // 禁忌词和禁止话题
+  tabooWords      String? // JSON数组
+  forbiddenTopics String? // JSON数组
+
+  // 示例文章（存储完整内容用于风格学习）
+  sampleArticles String? // JSON: [{title: string, content: string}]
+
+  // 写作行为模式（从分类升级为行为）
+  writingPatterns String? // JSON: {openers, transitions, emphasis, closers}
+
+  isDefault       Boolean @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  articles Article[]
+}
+
+// AI 模型配置
+model Model {
+  id        String  @id @default(cuid())
+  userId    String? // 第一版可为空
+  name      String  // "GPT-4"
+  provider  String  // "OpenAI"
+  apiKey    String  // 加密存储
+  baseUrl   String? // 自定义API地址
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  conversations Conversation[]
+  articles      Article[]
+}
+
+// 对话记录
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("新对话")
+  modelId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model    Model?   @relation(fields: [modelId], references: [id])
+  messages Message[]
+}
+
+// 消息
+model Message {
+  id             String   @id @default(cuid())
+  conversationId  String
+  role           String   // user/assistant/system
+  content        String
+  tokenUsage     Int?     // token使用量
+  modelName      String?  // 使用的模型
+  contextUsed    String?  // 引用的记忆ID列表
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+// 长期记忆
+model Memory {
+  id          String   @id @default(cuid())
+  userId      String
+  content     String
+  category    String?  // personal/work/industry/preference/goal
+  importance  Int      @default(3) // 1-5重要程度
+  tags        String?  // JSON数组
+  source      String   @default("manual") // manual/conversation/article
+  embedding   String?  // 向量数据（V2使用）
+  useCount    Int      @default(0)  // 被调用次数
+  isStyleReference Boolean @default(false) // 是否可作为风格参考
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// 公众号文章
+model Article {
+  id        String  @id @default(cuid())
+  userId    String
+  styleId   String? // 使用的风格
+  modelId   String?
+
+  title     String?
+  stage     String  @default("topic") // topic/outline/draft/revision/final
+  topic     String? // 选题
+  outline   String? // 文章框架（JSON格式）
+  content   String? // 初稿/定稿
+
+  // 风格学习相关
+  styleFeedback   String? // JSON: {avoid, prefer, toneAdjustment}
+  originalContent  String? // AI原始初稿
+  userEdits       String? // JSON: {added, removed, modified}
+  styleRating     Int?    // 用户评分 1-5星
+  feedback        String? // 用户反馈/修改意见
+  revisionCount   Int     @default(0) // 修订次数
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  style WritingStyle? @relation(fields: [styleId], references: [id])
+  model Model?        @relation(fields: [modelId], references: [id])
+}

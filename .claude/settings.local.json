@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rm -rf ~/.claude/plugins/marketplaces/thedotmack)",
+      "Bash(cp -r \"D:/找skills的技能/skills-main/skills-main\" ~/.claude/plugins/marketplaces/thedotmack)",
+      "Bash(mkdir -p ~/.claude/plugins/marketplaces/thedotmack)",
+      "Bash(cp -r \"D:/claude code记忆功能插件/claude-mem-12.3.9/claude-mem-12.3.9/.\" ~/.claude/plugins/marketplaces/thedotmack/)"
+    ]
+  }
+}
